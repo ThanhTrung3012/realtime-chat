@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="vi">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Realtime Chat</title>
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+
+<body>
+
+  <div class="navbar">
+    <div class="navbar-brand">
+      <i class="fas fa-comments"></i>
+      <span>Trungdt</span>
+    </div>
+    <div class="navbar-content">
+      <div id="currentUser" class="current-user"></div>
+      <button id="googleLoginBtn" class="btn btn-primary">Đăng nhập</button>
+      <button id="logoutBtn" class="btn btn-secondary">Đăng xuất</button>
+    </div>
+  </div>
+
+  <div class="container">
+    <aside class="sidebar">
+      <div class="sidebar-header">
+        <h3>Danh sách liên hệ</h3>
+      </div>
+      <div class="search-box">
+        <i class="fas fa-search"></i>
+        <input id="searchInput" class="search-input" placeholder="Tìm kiếm người dùng..." />
+      </div>
+      <div class="users" id="users"></div>
+    </aside>
+
+    <main class="chat-section">
+      <div class="chat-header" id="chatHeader">
+        <div class="header-content">
+          <div class="user-avatar"></div>
+          <div>Chọn người để chat</div>
+        </div>
+      </div>
+      <div id="messages" class="messages"></div>
+      <div class="message-input-box">
+        <input id="messageInput" class="message-input" placeholder="Nhập tin nhắn..." />
+        <input type="file" id="imageInput" class="file-input" accept="image/*" style="display: none;">
+        <button id="imageBtn" class="btn btn-icon" title="Gửi ảnh">
+          <i class="fas fa-image"></i>
+        </button>
+        <button id="sendBtn" class="btn btn-send">
+          <i class="fas fa-paper-plane"></i>
+        </button>
+      </div>
+    </main>
+  </div>
+
+  <script type="module" src="app.js"></script>
+</body>
+
+</html>
