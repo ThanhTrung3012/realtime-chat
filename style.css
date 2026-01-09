@@ -259,6 +259,22 @@ body {
   box-shadow: 0 0 8px rgba(74, 222, 128, 0.6);
 }
 
+.unread-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  background: #ef4444;
+  color: white;
+  border-radius: 10px;
+  font-size: 12px;
+  font-weight: 700;
+  margin-left: auto;
+  flex-shrink: 0;
+}
+
 .user-avatar-img {
   width: 36px;
   height: 36px;

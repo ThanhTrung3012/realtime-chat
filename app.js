@@ -10,7 +10,8 @@ import {
   orderBy,
   doc,
   getDoc,
-  setDoc
+  setDoc,
+  getDocs
 } from 
 "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
 
@@ -74,6 +75,9 @@ let currentUserName = "";
 let isSending = false;
 
 let allUsers = [];
+let unreadCounts = {}; // Lưu số tin nhắn chưa đọc
+let typingUsers = {}; // Lưu trạng thái đang gõ của người khác
+let unsubscribeTyping = null;
 
 
 // ================= LOGIN GOOGLE =================
@@ -130,6 +134,7 @@ onAuthStateChanged(auth, async (user) => {
   }
 
   loadUsers();
+  loadUnreadCounts();
 });
 
 
@@ -154,6 +159,44 @@ function loadUsers() {
   });
 }
 
+// ================= LOAD UNREAD COUNTS =================
+function loadUnreadCounts() {
+  onSnapshot(collection(db, "messages"), (snapshot) => {
+    unreadCounts = {};
+    
+    snapshot.forEach(docSnap => {
+      const msg = docSnap.data();
+      
+      // Nếu tin nhắn gửi cho user hiện tại và chưa đọc
+      if (msg.receiverId === currentUserId && (!msg.read || msg.read === false)) {
+        const senderId = msg.senderId;
+        unreadCounts[senderId] = (unreadCounts[senderId] || 0) + 1;
+      }
+    });
+    
+    // Cập nhật UI
+    updateUserBadges();
+  });
+}
+
+function updateUserBadges() {
+  document.querySelectorAll(".user").forEach(userDiv => {
+    const userId = userDiv.dataset.userId;
+    let badge = userDiv.querySelector(".unread-badge");
+    
+    if (unreadCounts[userId] && unreadCounts[userId] > 0) {
+      if (!badge) {
+        badge = document.createElement("span");
+        badge.className = "unread-badge";
+        userDiv.appendChild(badge);
+      }
+      badge.innerText = unreadCounts[userId];
+    } else if (badge) {
+      badge.remove();
+    }
+  });
+}
+
 // ================= DISPLAY USERS =================
 function displayUsers(users) {
   usersDiv.innerHTML = "";
@@ -166,6 +209,7 @@ function displayUsers(users) {
   users.forEach(user => {
     const div = document.createElement("div");
     div.className = "user";
+    div.dataset.userId = user.id;
 
     // Create avatar element
     const avatar = document.createElement("img");
@@ -196,11 +240,15 @@ function displayUsers(users) {
         <img class="user-avatar-img" src="${user.avatar || "https://ui-avatars.com/api/?name=" + encodeURIComponent(user.name)}" alt="${user.name}">
         <div>
           <div class="chat-user-name">${user.name}</div>
-          <div class="chat-user-status">Đang hoạt động</div>
+          <div class="chat-user-status" id="userStatus">Đang hoạt động</div>
         </div>
       `;
       
+      // Mark messages as read
+      markMessagesAsRead(user.id);
+      
       loadMessages();
+      loadTypingStatus();
     };
 
     usersDiv.appendChild(div);
@@ -222,6 +270,58 @@ searchInput.addEventListener("input", (e) => {
 });
 
 
+// ================= MARK MESSAGES AS READ =================
+async function markMessagesAsRead(userId) {
+  const q = query(
+    collection(db, "messages"),
+    orderBy("createdAt", "asc")
+  );
+  
+  const snapshot = await getDocs(q);
+  snapshot.forEach(async (docSnap) => {
+    const msg = docSnap.data();
+    // Cập nhật tất cả tin nhắn từ userId gửi cho currentUserId thành đã đọc
+    if (msg.senderId === userId && msg.receiverId === currentUserId && (!msg.read || msg.read === false)) {
+      await setDoc(doc(db, "messages", docSnap.id), { ...msg, read: true }, { merge: true });
+    }
+  });
+}
+
+// ================= LOAD TYPING STATUS =================
+function loadTypingStatus() {
+  if (unsubscribeTyping) unsubscribeTyping();
+  
+  unsubscribeTyping = onSnapshot(
+    collection(db, "typing"),
+    (snapshot) => {
+      typingUsers = {};
+      snapshot.forEach(docSnap => {
+        const data = docSnap.data();
+        if (data.userId === selectedUserId) {
+          typingUsers[data.userId] = data.isTyping;
+        }
+      });
+      
+      updateTypingIndicator();
+    }
+  );
+}
+
+function updateTypingIndicator() {
+  const userStatus = document.getElementById("userStatus");
+  if (!userStatus) return;
+  
+  if (typingUsers[selectedUserId]) {
+    userStatus.innerText = "đang gõ...";
+    userStatus.style.color = "#888";
+    userStatus.style.fontStyle = "italic";
+  } else {
+    userStatus.innerText = "Đang hoạt động";
+    userStatus.style.color = "#666";
+    userStatus.style.fontStyle = "normal";
+  }
+}
+
 // ================= SEND MESSAGE =================
 async function sendMessage() {
   if (isSending) return;
@@ -231,6 +331,12 @@ async function sendMessage() {
   if (!text) return;
 
   isSending = true;
+  
+  // Tắt typing indicator
+  await setDoc(doc(db, "typing", currentUserId), {
+    userId: currentUserId,
+    isTyping: false
+  });
 
   await addDoc(collection(db, "messages"), {
     type: "text",
@@ -238,6 +344,7 @@ async function sendMessage() {
     senderId: currentUserId,
     senderName: currentUserName,
     receiverId: selectedUserId,
+    read: false,
     createdAt: new Date()
   });
 
@@ -269,6 +376,12 @@ async function sendImage(file) {
         const base64String = e.target.result;
         console.log("✓ Converted to base64, length:", base64String.length);
         
+        // Tắt typing indicator
+        await setDoc(doc(db, "typing", currentUserId), {
+          userId: currentUserId,
+          isTyping: false
+        });
+        
         // Save to Firestore
         console.log("Saving to Firestore...");
         const docRef = await addDoc(collection(db, "messages"), {
@@ -279,6 +392,7 @@ async function sendImage(file) {
           senderId: currentUserId,
           senderName: currentUserName,
           receiverId: selectedUserId,
+          read: false,
           createdAt: new Date()
         });
         
@@ -368,6 +482,32 @@ function loadMessages() {
   });
 }
 
+
+// ================= TYPING INDICATOR =================
+let typingTimeout;
+
+messageInput.addEventListener("input", async () => {
+  if (!currentUserId || !selectedUserId) return;
+  
+  // Gửi trạng thái đang gõ
+  await setDoc(doc(db, "typing", currentUserId), {
+    userId: currentUserId,
+    isTyping: messageInput.value.trim().length > 0
+  });
+  
+  // Clear timeout cũ
+  clearTimeout(typingTimeout);
+  
+  // Nếu dừng gõ trong 2 giây, tắt typing indicator
+  typingTimeout = setTimeout(async () => {
+    if (messageInput.value.trim().length === 0) {
+      await setDoc(doc(db, "typing", currentUserId), {
+        userId: currentUserId,
+        isTyping: false
+      });
+    }
+  }, 2000);
+});
 
 // ================= EVENTS =================
 sendBtn.addEventListener("click", sendMessage);
