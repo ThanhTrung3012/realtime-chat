@@ -244,6 +244,14 @@ function displayUsers(users) {
         </div>
       `;
       
+      // Xóa nội dung input search
+      searchInput.value = "";
+      
+      // Ẩn danh sách người dùng trên mobile sau khi chọn
+      if (window.innerWidth <= 768) {
+        usersDiv.classList.add("hidden");
+      }
+      
       // Mark messages as read
       markMessagesAsRead(user.id);
       
@@ -261,11 +269,19 @@ searchInput.addEventListener("input", (e) => {
   
   if (searchTerm === "") {
     displayUsers(allUsers);
+    // Ẩn danh sách trên mobile khi search rỗng
+    if (window.innerWidth <= 768) {
+      usersDiv.classList.add("hidden");
+    }
   } else {
     const filteredUsers = allUsers.filter(user =>
       user.name.toLowerCase().includes(searchTerm)
     );
     displayUsers(filteredUsers);
+    // Hiện danh sách trên mobile khi có kết quả tìm kiếm
+    if (window.innerWidth <= 768) {
+      usersDiv.classList.remove("hidden");
+    }
   }
 });
 
